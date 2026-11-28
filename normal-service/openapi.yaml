@@ -1,0 +1,174 @@
+openapi: 3.0.3
+info:
+  title: Distribución Normal
+  version: 1.0.0
+  description: Servicio de la distribución Normal (Equipo 2). Sigue el contrato común v1.
+servers:
+  - url: http://localhost:8080
+paths:
+  /health:
+    get:
+      summary: Verifica que el servicio está vivo
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string, example: ok }
+  /api/v1/info:
+    get:
+      summary: Metadatos de la distribución
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Info"
+  /api/v1/evaluate:
+    post:
+      summary: Evalúa la distribución con los parámetros dados
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EvaluateRequest"
+            example:
+              parameters: { mu: 0, sigma: 1 }
+              x: 1
+              range: { from: -4, to: 4, points: 200 }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EvaluateResponse"
+        "400":
+          description: Parámetros inválidos
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Error interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /docs:
+    get:
+      summary: Swagger UI
+      responses:
+        "200":
+          description: Documentación interactiva
+components:
+  schemas:
+    Info:
+      type: object
+      properties:
+        id: { type: string, example: normal }
+        name: { type: string, example: Distribución Normal }
+        type: { type: string, example: continuous }
+        version: { type: string, example: 1.0.0 }
+        team: { type: string, example: Equipo 2 }
+        parameters:
+          type: array
+          items:
+            type: object
+            properties:
+              key: { type: string }
+              label: { type: string }
+              type: { type: string }
+              min: { type: number }
+              exclusiveMin: { type: boolean }
+              default: { type: number }
+        support:
+          type: object
+          properties:
+            min: { type: number, nullable: true }
+            max: { type: number, nullable: true }
+        formulas:
+          type: object
+          properties:
+            pdf: { type: string }
+            cdf: { type: string }
+            mean: { type: string }
+            variance: { type: string }
+    EvaluateRequest:
+      type: object
+      required: [parameters]
+      properties:
+        parameters:
+          type: object
+          required: [mu, sigma]
+          properties:
+            mu: { type: number }
+            sigma: { type: number, exclusiveMinimum: true, minimum: 0 }
+        x: { type: number, description: Punto a evaluar (opcional) }
+        p:
+          type: number
+          description: Probabilidad para el percentil (opcional), 0 < p < 1
+          exclusiveMinimum: true
+          exclusiveMaximum: true
+          minimum: 0
+          maximum: 1
+        range:
+          type: object
+          description: Datos para graficar (opcional)
+          properties:
+            from: { type: number }
+            to: { type: number }
+            points: { type: integer, minimum: 2, maximum: 1000 }
+    EvaluateResponse:
+      type: object
+      properties:
+        distribution: { type: string, example: normal }
+        type: { type: string, example: continuous }
+        parameters:
+          type: object
+          properties:
+            mu: { type: number }
+            sigma: { type: number }
+        point:
+          type: object
+          description: Solo si se envió x
+          properties:
+            x: { type: number }
+            pdf: { type: number }
+            cdf: { type: number }
+        percentile:
+          type: object
+          description: Solo si se envió p
+          properties:
+            p: { type: number }
+            x: { type: number }
+        stats:
+          type: object
+          properties:
+            mean: { type: number }
+            variance: { type: number }
+            stdDev: { type: number }
+        series:
+          type: array
+          items:
+            type: object
+            properties:
+              x: { type: number }
+              pdf: { type: number }
+              cdf: { type: number }
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code:
+              type: string
+              enum: [INVALID_PARAMETER, MISSING_PARAMETER, OUT_OF_RANGE, INTERNAL_ERROR]
+            message: { type: string }
+            field: { type: string }

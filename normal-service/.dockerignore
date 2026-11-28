@@ -1,0 +1,5 @@
+__pycache__/
+.pytest_cache/
+test_values.py
+requirements-dev.txt
+*.md

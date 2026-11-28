@@ -1,0 +1,6 @@
+.venv
+**/.venv
+**/__pycache__
+**/.pytest_cache
+normal-service/test_values.py
+normal-service/Dockerfile

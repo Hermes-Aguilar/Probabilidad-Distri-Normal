@@ -1,0 +1,641 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Distribución Normal</title>
+<style>
+  :root {
+    --bg: #f5f6f8; --card: #ffffff; --ink: #151a22; --muted: #5d6676; --line: #e1e5eb;
+    --accent: #2563eb; --accent-soft: rgba(37, 99, 235, .22); --accent-ink: #ffffff;
+    --bad: #b42318; --bad-bg: #fef3f2;
+    /* un color por cada probabilidad */
+    --c-x0: #2563eb; --s-x0: rgba(37, 99, 235, .24);
+    --c-be: #d97706; --s-be: rgba(217, 119, 6, .26);
+    --c-pc: #7c3aed; --s-pc: rgba(124, 58, 237, .22);
+    --backdrop: rgba(15, 20, 28, .55);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0e1218; --card: #171c25; --ink: #e8ecf2; --muted: #9ba6b8; --line: #2a323f;
+      --accent: #6ea0ff; --accent-soft: rgba(110, 160, 255, .30); --accent-ink: #0e1218;
+      --bad: #ffb4ab; --bad-bg: #3b1d1b;
+      --c-x0: #6ea0ff; --s-x0: rgba(110, 160, 255, .30);
+      --c-be: #f5b54a; --s-be: rgba(245, 181, 74, .28);
+      --c-pc: #b79cff; --s-pc: rgba(183, 156, 255, .28);
+      --backdrop: rgba(0, 0, 0, .7);
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  body.modal-open { overflow: hidden; }
+  .wrap { max-width: 1100px; margin: 0 auto; padding: 24px 16px 48px; }
+  h1 { font-size: 1.5rem; margin: 0 0 4px; }
+  .sub { color: var(--muted); margin: 0 0 20px; }
+  .grid { display: grid; gap: 16px; grid-template-columns: 1fr; }
+  @media (min-width: 900px) { .grid { grid-template-columns: 320px 1fr; align-items: start; } }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
+  .card h2 { font-size: .8rem; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 0; font-weight: 600; }
+  .card > h2 { margin-bottom: 12px; }
+  .card + .card { margin-top: 16px; }
+  .card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  label { display: block; font-size: .9rem; color: var(--muted); margin-bottom: 4px; }
+  input {
+    width: 100%; padding: 9px 10px; font: inherit; color: var(--ink);
+    background: var(--bg); border: 1px solid var(--line); border-radius: 8px;
+  }
+  input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .group + .group { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
+  .group-title { font-size: .95rem; font-weight: 600; margin: 0 0 8px; display: flex; align-items: center; gap: 8px; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--c); flex: none; display: inline-block; }
+  .error {
+    background: var(--bad-bg); color: var(--bad); border-radius: 8px;
+    padding: 10px 12px; margin-bottom: 16px; font-size: .95rem;
+  }
+  .error[hidden] { display: none; }
+  .tiles { display: grid; gap: 12px; grid-template-columns: 1fr; margin-bottom: 16px; }
+  @media (min-width: 600px) { .tiles { grid-template-columns: repeat(3, 1fr); } }
+  .tile {
+    text-align: left; font: inherit; color: var(--ink); cursor: pointer; position: relative;
+    background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px;
+    border-left: 4px solid var(--line);
+  }
+  .tile[aria-pressed="true"] { border-color: var(--c); box-shadow: 0 0 0 2px var(--s); }
+  .tile:focus-visible { outline: 2px solid var(--c); outline-offset: 2px; }
+  .tile .k { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: .9rem; }
+  .tile .v { display: block; font-size: 1.6rem; font-weight: 650; font-variant-numeric: tabular-nums; }
+  .tile[aria-pressed="true"] .v { color: var(--c); }
+  .tile .p { display: block; color: var(--muted); font-size: .85rem; min-height: 1.3em; }
+  .tile .p.err { color: var(--bad); }
+  .hint { color: var(--muted); font-size: .85rem; margin: -8px 0 16px; }
+  .x0 { --c: var(--c-x0); --s: var(--s-x0); }
+  .be { --c: var(--c-be); --s: var(--s-be); }
+  .pc { --c: var(--c-pc); --s: var(--s-pc); }
+  .op-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .seg { display: flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .seg button {
+    font: inherit; font-size: .85rem; color: var(--muted); background: var(--card);
+    border: none; padding: 5px 10px; cursor: pointer;
+  }
+  .seg button + button { border-left: 1px solid var(--line); }
+  .seg button[aria-pressed="true"] { background: var(--c-x0); color: var(--accent-ink); }
+  .btn {
+    font: inherit; font-size: .85rem; color: var(--ink); background: var(--card); cursor: pointer;
+    border: 1px solid var(--line); border-radius: 8px; padding: 5px 10px;
+    display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
+  }
+  .btn:hover { border-color: var(--muted); }
+  .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  svg { width: 100%; height: auto; display: block; }
+  svg text { fill: var(--muted); font: 12px system-ui, sans-serif; }
+  .axis { stroke: var(--line); stroke-width: 1; }
+  .tick { stroke: var(--muted); stroke-width: 1; }
+  .curve { fill: none; stroke: var(--ink); stroke-width: 2; }
+  .mean { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 2 4; }
+  .area.x0 { fill: var(--s-x0); } .area.be { fill: var(--s-be); } .area.pc { fill: var(--s-pc); }
+  .edge { fill: none; stroke-width: 2.5; }
+  .edge.x0 { stroke: var(--c-x0); } .edge.be { stroke: var(--c-be); } .edge.pc { stroke: var(--c-pc); }
+  .mark { stroke-width: 1.5; stroke-dasharray: 5 4; }
+  .mark.x0 { stroke: var(--c-x0); } .mark.be { stroke: var(--c-be); } .mark.pc { stroke: var(--c-pc); }
+  svg text.mk, svg text.pr { font-weight: 650; paint-order: stroke; stroke: var(--card); stroke-width: 4px; stroke-linejoin: round; }
+  svg text.x0 { fill: var(--c-x0); } svg text.be { fill: var(--c-be); } svg text.pc { fill: var(--c-pc); }
+  svg text.pr { font-size: 13px; }
+  #chart { cursor: zoom-in; }
+  .formula {
+    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: .92rem;
+    background: var(--bg); border: 1px solid var(--line); border-radius: 8px;
+    padding: 8px 10px; margin: 0 0 8px; overflow-x: auto; white-space: nowrap;
+  }
+  .lbl { font-size: .85rem; color: var(--muted); margin: 12px 0 4px; }
+  .lbl:first-child { margin-top: 0; }
+  .stats { display: flex; gap: 20px; flex-wrap: wrap; margin-top: 12px; font-variant-numeric: tabular-nums; }
+  .stats span { color: var(--muted); }
+  .note { color: var(--muted); font-size: .85rem; margin: 12px 0 0; }
+
+  /* ---------- vista ampliada ---------- */
+  .modal { position: fixed; inset: 0; z-index: 50; background: var(--backdrop); padding: 16px; display: flex; }
+  .modal[hidden] { display: none; }
+  .sheet {
+    flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px;
+    background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px;
+  }
+  .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .bar h2 { margin-right: auto; font-size: 1rem; text-transform: none; letter-spacing: 0; color: var(--ink); }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { font: inherit; font-size: .85rem; cursor: pointer; color: var(--muted); background: var(--card);
+    border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px 4px 8px; display: inline-flex; align-items: center; gap: 6px;
+    font-variant-numeric: tabular-nums; }
+  .chip .dot { opacity: .35; }
+  .chip[aria-pressed="true"] { color: var(--ink); border-color: var(--c); box-shadow: 0 0 0 2px var(--s); }
+  .chip[aria-pressed="true"] .dot { opacity: 1; }
+  .chip:focus-visible { outline: 2px solid var(--c); outline-offset: 1px; }
+  .plot { flex: 1; min-height: 0; position: relative; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  #zchart { width: 100%; height: 100%; touch-action: none; cursor: grab; user-select: none; }
+  #zchart.dragging { cursor: grabbing; }
+  #zchart text { font-size: 13px; }
+  #zchart text.pr { font-size: 15px; }
+  .readout { position: absolute; left: 70px; top: 6px; font-size: .85rem; color: var(--muted);
+    font-variant-numeric: tabular-nums; pointer-events: none; background: var(--card); padding: 2px 6px; border-radius: 6px; }
+  .hover-line { stroke: var(--muted); stroke-width: 1; }
+  .hover-dot { fill: var(--ink); }
+  .zhelp { color: var(--muted); font-size: .8rem; margin: 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Distribución Normal</h1>
+  <p class="sub">X ~ N(μ, σ²). Cambia los datos y se recalcula solo.</p>
+
+  <div class="grid">
+    <div>
+      <div class="card">
+        <h2>Datos</h2>
+        <div class="group">
+          <p class="group-title">Parámetros</p>
+          <div class="row">
+            <div><label for="mu">μ (media)</label><input id="mu" type="number" step="any" value="0"></div>
+            <div><label for="sigma">σ (desv. estándar)</label><input id="sigma" type="number" step="any" value="1"></div>
+          </div>
+        </div>
+        <div class="group x0">
+          <div class="op-row">
+            <p class="group-title"><span class="dot"></span>Probabilidad en x₀</p>
+            <div class="seg" role="group" aria-label="Elige ≤ o ≥ para x₀">
+              <button type="button" id="op-le" data-op="le" aria-pressed="true">≤</button>
+              <button type="button" id="op-ge" data-op="ge" aria-pressed="false">≥</button>
+            </div>
+          </div>
+          <label for="x0">x₀</label><input id="x0" type="number" step="any" value="1">
+        </div>
+        <div class="group be">
+          <p class="group-title"><span class="dot"></span>P(a ≤ X ≤ b)</p>
+          <div class="row">
+            <div><label for="a">a</label><input id="a" type="number" step="any" value="-1"></div>
+            <div><label for="b">b</label><input id="b" type="number" step="any" value="1"></div>
+          </div>
+        </div>
+        <div class="group pc">
+          <p class="group-title"><span class="dot"></span>Percentil</p>
+          <label for="p">p (probabilidad, 0 &lt; p &lt; 1)</label><input id="p" type="number" step="any" min="0" max="1" value="0.95">
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div id="error" class="error" role="alert" hidden></div>
+
+      <div class="tiles" role="group" aria-label="Probabilidades (cada una se ilumina con su color)">
+        <button class="tile x0" data-layer="x0" aria-pressed="true">
+          <span class="k"><span class="dot"></span><span id="k-x0">P(X ≤ x₀)</span></span><span class="v" id="v-x0">—</span><span class="p" id="p-x0"></span>
+        </button>
+        <button class="tile be" data-layer="be" aria-pressed="false">
+          <span class="k"><span class="dot"></span><span id="k-be">P(a ≤ X ≤ b)</span></span><span class="v" id="v-be">—</span><span class="p" id="p-be"></span>
+        </button>
+        <button class="tile pc" data-layer="pc" aria-pressed="false">
+          <span class="k"><span class="dot"></span><span id="k-pc">Percentil x_p</span></span><span class="v" id="v-pc">—</span><span class="p" id="p-pc"></span>
+        </button>
+      </div>
+      <p class="hint">Toca cada tarjeta para encender o apagar su zona en la gráfica.</p>
+
+      <div class="card">
+        <div class="card-head">
+          <h2>Gráfica de la densidad</h2>
+          <button type="button" class="btn" id="open-zoom" aria-haspopup="dialog">⤢ Ampliar y hacer zoom</button>
+        </div>
+        <svg id="chart" viewBox="0 0 720 360" role="img" aria-label="Gráfica de la función de densidad normal. Clic para ampliar."></svg>
+      </div>
+
+      <div class="card">
+        <h2>Funciones</h2>
+        <p class="lbl">Densidad f(x)</p>
+        <p class="formula" id="f-pdf">—</p>
+        <p class="formula" id="f-pdf-n"></p>
+        <p class="lbl">Distribución acumulada F(x) = P(X ≤ x)</p>
+        <p class="formula" id="f-cdf">—</p>
+        <p class="formula" id="f-cdf-n"></p>
+        <div class="stats" id="stats"></div>
+        <p class="note">erf es la función de error. Los valores vienen del servicio redondeados a 4 decimales;
+          P(X ≥ x₀) = 1 − F(x₀) y P(a ≤ X ≤ b) = F(b) − F(a) se calculan aquí con esos valores,
+          así que pueden variar en 0.0001.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- vista ampliada, por delante de la página -->
+<div class="modal" id="zoom" role="dialog" aria-modal="true" aria-labelledby="zoom-title" hidden>
+  <div class="sheet">
+    <div class="bar">
+      <h2 id="zoom-title">Gráfica ampliada</h2>
+      <button type="button" class="btn" id="z-in" aria-label="Acercar">＋</button>
+      <button type="button" class="btn" id="z-out" aria-label="Alejar">－</button>
+      <button type="button" class="btn" id="z-reset">Restablecer</button>
+      <button type="button" class="btn" id="z-close">✕ Cerrar</button>
+    </div>
+    <div class="bar">
+      <div class="chips" role="group" aria-label="Zonas a iluminar">
+        <button type="button" class="chip x0" data-layer="x0" aria-pressed="true"><span class="dot"></span><span id="c-x0">x₀</span></button>
+        <button type="button" class="chip be" data-layer="be" aria-pressed="false"><span class="dot"></span><span id="c-be">a–b</span></button>
+        <button type="button" class="chip pc" data-layer="pc" aria-pressed="false"><span class="dot"></span><span id="c-pc">percentil</span></button>
+      </div>
+    </div>
+    <div class="plot" id="zplot">
+      <svg id="zchart" role="img" aria-label="Gráfica ampliada de la densidad normal"></svg>
+      <div class="readout" id="readout"></div>
+    </div>
+    <p class="zhelp">Rueda del ratón o pellizco: zoom · Arrastrar: mover · Doble clic: acercar · Esc: cerrar</p>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const num = id => { const s = $(id).value.trim(); return s === '' ? NaN : Number(s); };
+const clean = v => String(+Number(v).toPrecision(6));          // número sin ceros ni ruido
+const fix4 = v => Number(v).toFixed(4);
+const pct = v => (v * 100).toFixed(2) + ' %';
+
+const on = { x0: true, be: false, pc: false };                   // zonas iluminadas
+let op = 'le', last = null, seq = 0, info = null;
+
+async function api(path, body) {
+  const r = await fetch(path, body ? {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+  } : undefined);
+  let data = null;
+  try { data = await r.json(); } catch (_) {}
+  if (!r.ok) {
+    const e = new Error(data?.error?.message || `Error ${r.status}`);
+    e.field = data?.error?.field;
+    throw e;
+  }
+  return data;
+}
+
+function showError(msg) { const el = $('error'); el.textContent = msg; el.hidden = !msg; }
+
+function evaluate(mu, sigma, extra) {
+  return api('/api/v1/evaluate', { parameters: { mu, sigma }, ...extra });
+}
+
+async function run() {
+  const my = ++seq;
+  const mu = num('mu'), sigma = num('sigma'), x0 = num('x0'), a = num('a'), b = num('b'), p = num('p');
+  showError('');
+  if (Number.isNaN(mu) || Number.isNaN(sigma)) { showError('Escribe μ y σ.'); return; }
+
+  const lo = mu - 4 * sigma, hi = mu + 4 * sigma;
+  const pt = x => ({ x, range: { from: lo, to: hi, points: 2 } });
+  // el percentil se pide aparte y nunca rechaza la promesa: un p inválido no debe tumbar el resto
+  const percPromise = Number.isNaN(p)
+    ? null
+    : evaluate(mu, sigma, { p }).then(r => ({ ok: true, data: r.percentile }), e => ({ ok: false, message: e.message }));
+  try {
+    const [main, ra, rb, rp] = await Promise.all([
+      evaluate(mu, sigma, { ...(Number.isNaN(x0) ? {} : { x: x0 }), range: { from: lo, to: hi, points: 400 } }),
+      Number.isNaN(a) ? null : evaluate(mu, sigma, pt(a)),
+      Number.isNaN(b) ? null : evaluate(mu, sigma, pt(b)),
+      percPromise,
+    ]);
+    if (my !== seq) return;                                      // llegó una respuesta más nueva
+    const perc = rp?.ok ? rp.data : null;
+    const percErr = rp && !rp.ok ? rp.message : null;
+    const changed = !last || last.mu !== mu || last.sigma !== sigma;
+    last = { mu, sigma, x0, a, b, p, lo, hi, main, ra, rb, perc, percErr };
+    if (changed) { zv = { lo, hi }; zS = null; }                 // nueva curva: la vista ampliada vuelve a empezar
+    render();
+    if (!$('zoom').hidden) fetchZoom();
+  } catch (e) {
+    if (my !== seq) return;
+    showError(e.field ? `${e.message} (${e.field})` : e.message);
+  }
+}
+
+function setTile(id, label, value, extra, isErr) {
+  $('k-' + id).textContent = label;
+  $('v-' + id).textContent = value;
+  $('p-' + id).textContent = extra;
+  $('p-' + id).classList.toggle('err', !!isErr);
+}
+
+function render() {
+  const { x0, a, b, p, main, ra, rb, perc, percErr } = last;
+  const le = main.point ? main.point.cdf : null;
+  const x0val = le === null ? null : (op === 'le' ? le : Number((1 - le).toFixed(4)));
+  let be = null, beMsg = '';
+  if (ra && rb) {
+    if (a > b) beMsg = 'a debe ser ≤ b';
+    else be = Number((rb.point.cdf - ra.point.cdf).toFixed(4));
+  }
+  last.x0val = x0val; last.be = be;
+  const sym = op === 'le' ? '≤' : '≥';
+  const x0s = Number.isNaN(x0) ? 'x₀' : clean(x0);
+  const as = Number.isNaN(a) ? 'a' : clean(a), bs = Number.isNaN(b) ? 'b' : clean(b);
+  setTile('x0', `P(X ${sym} ${x0s})`, x0val === null ? '—' : fix4(x0val), x0val === null ? '' : pct(x0val));
+  setTile('be', `P(${as} ≤ X ≤ ${bs})`, be === null ? '—' : fix4(be), beMsg || (be === null ? '' : pct(be)), !!beMsg);
+  setTile('pc', Number.isNaN(p) ? 'Percentil x_p' : `x_p con P(X ≤ x_p) = ${clean(p)}`,
+    perc ? fix4(perc.x) : '—', percErr || (perc ? `percentil ${clean(p * 100)}` : ''), !!percErr);
+
+  $('c-x0').textContent = `P(X ${sym} ${x0s})` + (x0val === null ? '' : ` = ${fix4(x0val)}`);
+  $('c-be').textContent = `P(${as} ≤ X ≤ ${bs})` + (be === null ? '' : ` = ${fix4(be)}`);
+  $('c-pc').textContent = perc ? `x_p = ${fix4(perc.x)} (p = ${clean(p)})` : 'Percentil';
+
+  for (const t of document.querySelectorAll('[data-layer]')) t.setAttribute('aria-pressed', String(on[t.dataset.layer]));
+  drawAll();
+  drawFormulas(last.mu, last.sigma);
+}
+
+function drawFormulas(mu, sigma) {
+  const f = info?.formulas || {};
+  $('f-pdf').textContent = f.pdf || '';
+  $('f-cdf').textContent = f.cdf || '';
+  const dx = `x ${mu < 0 ? '+' : '−'} ${clean(Math.abs(mu))}`;
+  $('f-pdf-n').textContent = `f(x) = e^(−(${dx})² / (2·${clean(sigma)}²)) / (${clean(sigma)}·√(2π))`;
+  $('f-cdf-n').textContent = `F(x) = ½ [1 + erf((${dx}) / (${clean(sigma)}·√2))]`;
+  const s = last.main.stats;
+  $('stats').innerHTML =
+    `<div><span>Media</span> ${clean(s.mean)}</div>` +
+    `<div><span>Varianza</span> ${clean(s.variance)}</div>` +
+    `<div><span>Desv. estándar</span> ${clean(s.stdDev)}</div>`;
+}
+
+// ---------- gráfica ----------
+function interp(series, x) {                                     // pdf en x por interpolación lineal
+  if (x <= series[0].x) return series[0].pdf;
+  for (let i = 1; i < series.length; i++) {
+    if (x <= series[i].x) {
+      const p = series[i - 1], q = series[i];
+      return q.x === p.x ? q.pdf : p.pdf + (q.pdf - p.pdf) * (x - p.x) / (q.x - p.x);
+    }
+  }
+  return series[series.length - 1].pdf;
+}
+
+function niceTicks(lo, hi, n) {
+  const raw = (hi - lo) / n, mag = 10 ** Math.floor(Math.log10(raw));
+  const step = mag * [1, 2, 2.5, 5, 10].find(k => k * mag >= raw);
+  const out = [];
+  for (let i = Math.ceil(lo / step); i * step <= hi + step * 1e-9; i++) out.push(Math.abs(i * step) < step * 1e-9 ? 0 : +(i * step).toPrecision(12));
+  return out;
+}
+
+// zonas activas: cada una con su color, su probabilidad y sus marcas
+function regions() {
+  const { x0, a, b, p, perc, x0val, be } = last;
+  const out = [];
+  if (on.x0 && !Number.isNaN(x0)) out.push({
+    id: 'x0', r0: op === 'le' ? -Infinity : x0, r1: op === 'le' ? x0 : Infinity,
+    label: x0val === null ? '' : fix4(x0val), marks: [['x₀', x0]] });
+  if (on.be && !Number.isNaN(a) && !Number.isNaN(b) && a <= b) out.push({
+    id: 'be', r0: a, r1: b, label: be === null ? '' : fix4(be), marks: [['a', a], ['b', b]] });
+  if (on.pc && perc) out.push({
+    id: 'pc', r0: -Infinity, r1: perc.x, label: `p = ${clean(p)}`, marks: [['x_p', perc.x]] });
+  return out;
+}
+
+function drawChart(svg, { W, H, lo, hi, S, sigmaTicks, big }) {
+  const { mu, sigma } = last;
+  const regs = regions();
+  const rowH = big ? 17 : 15;
+  const L = big ? 62 : 52, R = 18, B = 38, T = 14 + rowH * Math.max(1, regs.length);
+  const vis = S.filter(p => p.x >= lo && p.x <= hi).map(p => p.pdf);
+  vis.push(interp(S, lo), interp(S, hi));
+  const raw = Math.max(...vis, 1e-12) * 1.08;
+  const mag = 10 ** Math.floor(Math.log10(raw));
+  const ymax = mag * [1, 1.5, 2, 3, 4, 5, 6, 8, 10].find(k => k * mag >= raw);   // tope "redondo" para el eje y
+  const X = x => L + (x - lo) / (hi - lo) * (W - L - R);
+  const Y = y => H - B - y / ymax * (H - T - B);
+  const clipId = svg.id + '-clip';
+  let g = `<defs><clipPath id="${clipId}"><rect x="${L}" y="${T - 2}" width="${W - L - R}" height="${H - T - B + 2}"/></clipPath></defs>`;
+
+  // eje y
+  for (let i = 0; i <= 4; i++) {
+    const v = ymax * i / 4;
+    g += `<line class="axis" x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}"/>` +
+         `<text x="${L - 8}" y="${Y(v) + 4}" text-anchor="end">${+v.toPrecision(3)}</text>`;
+  }
+  // eje x: μ + kσ en la vista normal; marcas "redondas" en la ampliada
+  const xt = sigmaTicks
+    ? Array.from({ length: 9 }, (_, i) => mu + (i - 4) * sigma)
+    : niceTicks(lo, hi, Math.max(4, Math.round((W - L - R) / 90)));
+  for (const v of xt) {
+    if (v < lo - 1e-12 || v > hi + 1e-12) continue;
+    g += `<line class="tick" x1="${X(v)}" x2="${X(v)}" y1="${H - B}" y2="${H - B + 5}"/>` +
+         `<text x="${X(v)}" y="${H - B + 20}" text-anchor="middle">${clean(v)}</text>`;
+  }
+  g += `<g clip-path="url(#${clipId})">`;
+  if (mu >= lo && mu <= hi) g += `<line class="mean" x1="${X(mu)}" x2="${X(mu)}" y1="${T}" y2="${H - B}"/>`;
+
+  // zonas sombreadas, cada una con su color
+  const labels = [];
+  regs.forEach((r, idx) => {
+    const r0 = Math.max(r.r0, lo, S[0].x), r1 = Math.min(r.r1, hi, S[S.length - 1].x);
+    if (!(r0 < r1)) return;
+    let top = `M ${X(r0)} ${Y(interp(S, r0))}`;
+    for (const p of S) if (p.x > r0 && p.x < r1) top += ` L ${X(p.x)} ${Y(p.pdf)}`;
+    top += ` L ${X(r1)} ${Y(interp(S, r1))}`;
+    g += `<path class="area ${r.id}" d="M ${X(r0)} ${Y(0)} ${top.slice(1)} L ${X(r1)} ${Y(0)} Z"/>` +
+         `<path class="edge ${r.id}" d="${top}"/>`;
+    if (r.label) {
+      const c = (r0 + r1) / 2;
+      labels.push(`<text class="pr ${r.id}" x="${X(c)}" y="${Math.min(H - B - 8, Y(interp(S, c) * 0.45) + idx * (rowH + 2))}" text-anchor="middle">${r.label}</text>`);
+    }
+  });
+
+  // curva
+  g += `<path class="curve" d="${S.map((p, i) => `${i ? 'L' : 'M'} ${X(p.x)} ${Y(p.pdf)}`).join(' ')}"/>`;
+  g += labels.join('') + '</g>';
+
+  // marcas (una fila de etiquetas por zona para que no se encimen)
+  regs.forEach((r, row) => {
+    for (const [name, v] of r.marks) {
+      if (v < lo || v > hi) continue;
+      g += `<line class="mark ${r.id}" x1="${X(v)}" x2="${X(v)}" y1="${T}" y2="${H - B}"/>` +
+           `<text class="mk ${r.id}" x="${X(v)}" y="${T - 6 - row * rowH}" text-anchor="middle">${name}${big ? ' = ' + clean(v) : ''}</text>`;
+    }
+  });
+  svg.innerHTML = g;
+  return { X, Y, L, R, T, B, W, H, lo, hi, S };
+}
+
+function drawAll() {
+  if (!last) return;
+  drawChart($('chart'), { W: 720, H: 360, lo: last.lo, hi: last.hi, S: last.main.series, sigmaTicks: true });
+  if (!$('zoom').hidden) drawZoom();
+}
+
+// ---------- vista ampliada con zoom ----------
+let zv = null, zS = null, zmap = null, zseq = 0, ztimer, lastFocus = null;
+
+function drawZoom() {
+  const box = $('zplot').getBoundingClientRect();
+  const W = Math.max(320, Math.round(box.width)), H = Math.max(240, Math.round(box.height));
+  const svg = $('zchart');
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  zmap = drawChart(svg, { W, H, lo: zv.lo, hi: zv.hi, S: zS || last.main.series, big: true });
+  svg.insertAdjacentHTML('beforeend', '<g id="hover"></g>');
+}
+
+function fetchZoom() {                                           // pide al servicio la curva del tramo visible
+  clearTimeout(ztimer);
+  ztimer = setTimeout(async () => {
+    const my = ++zseq, { mu, sigma } = last, view = { ...zv };
+    try {
+      const r = await evaluate(mu, sigma, { range: { from: view.lo, to: view.hi, points: 600 } });
+      if (my !== zseq || !last || last.mu !== mu || last.sigma !== sigma) return;
+      zS = r.series;
+      drawZoom();
+    } catch (_) { /* se queda con la curva que ya hay */ }
+  }, 120);
+}
+
+function setView(lo, hi) {
+  const { sigma } = last;
+  let w = hi - lo;
+  const minW = sigma * 0.002, maxW = sigma * 40;
+  if (w < minW || w > maxW) {
+    const c = (lo + hi) / 2; w = Math.min(maxW, Math.max(minW, w));
+    lo = c - w / 2; hi = c + w / 2;
+  }
+  zv = { lo, hi };
+  drawZoom();
+  fetchZoom();
+}
+
+function zoomAt(x, factor) {                                     // factor < 1 acerca
+  setView(x - (x - zv.lo) * factor, x + (zv.hi - x) * factor);
+}
+
+function dataX(clientX) {
+  const rect = $('zchart').getBoundingClientRect();
+  const px = (clientX - rect.left) / rect.width * zmap.W;
+  return zv.lo + (px - zmap.L) / (zmap.W - zmap.L - zmap.R) * (zv.hi - zv.lo);
+}
+
+function openZoom() {
+  if (!last) return;
+  lastFocus = document.activeElement;
+  $('zoom').hidden = false;
+  document.body.classList.add('modal-open');
+  if (!zv) zv = { lo: last.lo, hi: last.hi };
+  drawZoom();
+  fetchZoom();
+  $('z-close').focus();
+}
+
+function closeZoom() {
+  $('zoom').hidden = true;
+  document.body.classList.remove('modal-open');
+  $('readout').textContent = '';
+  lastFocus?.focus();
+}
+
+function showHover(clientX) {
+  if (!zmap) return;
+  const x = dataX(clientX);
+  const g = $('hover');
+  if (x < zv.lo || x > zv.hi || !g) { if (g) g.innerHTML = ''; $('readout').textContent = ''; return; }
+  const y = interp(zmap.S, x);
+  g.innerHTML = `<line class="hover-line" x1="${zmap.X(x)}" x2="${zmap.X(x)}" y1="${zmap.T}" y2="${zmap.H - zmap.B}"/>` +
+                `<circle class="hover-dot" cx="${zmap.X(x)}" cy="${zmap.Y(y)}" r="4"/>`;
+  $('readout').textContent = `x = ${clean(x)}   f(x) ≈ ${y.toPrecision(4)}`;
+}
+
+{
+  const svg = $('zchart');
+  const ptrs = new Map();
+  let drag = null, pinch = null;
+
+  svg.addEventListener('wheel', e => {
+    e.preventDefault();
+    zoomAt(dataX(e.clientX), e.deltaY > 0 ? 1.2 : 1 / 1.2);
+    showHover(e.clientX);
+  }, { passive: false });
+
+  svg.addEventListener('pointerdown', e => {
+    svg.setPointerCapture(e.pointerId);
+    ptrs.set(e.pointerId, e.clientX);
+    if (ptrs.size === 1) { drag = { x: e.clientX, lo: zv.lo, hi: zv.hi }; svg.classList.add('dragging'); }
+    if (ptrs.size === 2) {
+      const [p1, p2] = [...ptrs.values()];
+      pinch = { d: Math.abs(p1 - p2) || 1, c: dataX((p1 + p2) / 2), lo: zv.lo, hi: zv.hi };
+      drag = null;
+    }
+  });
+  svg.addEventListener('pointermove', e => {
+    if (ptrs.has(e.pointerId)) ptrs.set(e.pointerId, e.clientX);
+    if (pinch && ptrs.size === 2) {
+      const [p1, p2] = [...ptrs.values()];
+      const f = pinch.d / (Math.abs(p1 - p2) || 1);
+      setView(pinch.c - (pinch.c - pinch.lo) * f, pinch.c + (pinch.hi - pinch.c) * f);
+    } else if (drag) {
+      const rect = svg.getBoundingClientRect();
+      const perPx = (drag.hi - drag.lo) / ((zmap.W - zmap.L - zmap.R) * rect.width / zmap.W);
+      const dx = (e.clientX - drag.x) * perPx;
+      setView(drag.lo - dx, drag.hi - dx);
+    }
+    showHover(e.clientX);
+  });
+  const end = e => {
+    ptrs.delete(e.pointerId);
+    if (ptrs.size < 2) pinch = null;
+    if (ptrs.size === 0) { drag = null; svg.classList.remove('dragging'); }
+  };
+  svg.addEventListener('pointerup', end);
+  svg.addEventListener('pointercancel', end);
+  svg.addEventListener('pointerleave', () => { const g = $('hover'); if (g) g.innerHTML = ''; $('readout').textContent = ''; });
+  svg.addEventListener('dblclick', e => zoomAt(dataX(e.clientX), 0.5));
+}
+
+const centre = () => (zv.lo + zv.hi) / 2;
+$('z-in').addEventListener('click', () => zoomAt(centre(), 1 / 1.5));
+$('z-out').addEventListener('click', () => zoomAt(centre(), 1.5));
+$('z-reset').addEventListener('click', () => setView(last.lo, last.hi));
+$('z-close').addEventListener('click', closeZoom);
+$('open-zoom').addEventListener('click', openZoom);
+$('chart').addEventListener('click', openZoom);
+$('zoom').addEventListener('click', e => { if (e.target === $('zoom')) closeZoom(); });
+document.addEventListener('keydown', e => {
+  if ($('zoom').hidden) return;
+  if (e.key === 'Escape') closeZoom();
+  else if ((e.key === '+' || e.key === '=') && e.target.tagName !== 'INPUT') $('z-in').click();
+  else if (e.key === '-' && e.target.tagName !== 'INPUT') $('z-out').click();
+  else if (e.key === 'Tab') {                                    // el foco no se sale de la vista ampliada
+    const f = [...$('zoom').querySelectorAll('button')];
+    if (e.shiftKey && document.activeElement === f[0]) { e.preventDefault(); f[f.length - 1].focus(); }
+    else if (!e.shiftKey && document.activeElement === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
+  }
+});
+window.addEventListener('resize', () => { if (!$('zoom').hidden && last) drawZoom(); });
+
+// ---------- eventos ----------
+let timer;
+for (const id of ['mu', 'sigma', 'x0', 'a', 'b', 'p']) {
+  $(id).addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(run, 250); });
+}
+// escribir en un dato enciende su zona
+for (const [id, layer] of [['x0', 'x0'], ['a', 'be'], ['b', 'be'], ['p', 'pc']]) {
+  $(id).addEventListener('focus', () => { if (!on[layer]) { on[layer] = true; if (last) render(); } });
+}
+for (const t of document.querySelectorAll('[data-layer]')) {
+  t.addEventListener('click', () => { on[t.dataset.layer] = !on[t.dataset.layer]; if (last) render(); });
+}
+for (const t of document.querySelectorAll('.seg button')) {
+  t.addEventListener('click', () => {
+    op = t.dataset.op;
+    for (const b of document.querySelectorAll('.seg button')) b.setAttribute('aria-pressed', String(b.dataset.op === op));
+    on.x0 = true;
+    if (last) render();
+  });
+}
+
+(async () => {
+  try { info = await api('/api/v1/info'); } catch (e) { showError('No se pudo conectar con el servicio: ' + e.message); return; }
+  run();
+})();
+</script>
+</body>
+</html>
